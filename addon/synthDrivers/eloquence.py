@@ -629,17 +629,44 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 			volume=self.getVParam(_eloquence.vlm),
 			rate=self.rate,
 			pause_mode=self._pause_mode,
-			backquote_tags=self._backquoteVoiceTags,
+			backquotes=(
+				_eloquence_text.Backquotes.COMMANDS
+				if self._backquoteVoiceTags
+				else _eloquence_text.Backquotes.SPACES
+			),
 			abbreviation_dict=self._ABRDICT,
 			phrase_prediction=self._phrasePrediction,
 		)
 
 	def speak(self, speechSequence):
+		self._speak(speechSequence, self._build_options())
+
+	def previewEciPronunciation(self, text: str) -> None:
+		"""Speak one pronunciation dictionary value once, as the engine would say it.
+
+		The optional preview method of Eloquence Dictionary Manager's directory
+		contract: *text* is a value exactly as it appears after the tab in a
+		dictionary file.  Its phonetic strings, emphasis codes and spelling-mode
+		codes are honoured whatever backquote voice tags says, and every other
+		backquote becomes a space, because any add-on may call this.  Nothing is
+		changed afterwards, and spelling mode is off.
+
+		The text between the codes goes through the same text fixes and Pause
+		Policy as speech, and its words are looked up in the loaded dictionaries,
+		where the engine expands an entry without either.  So a value those leave
+		alone sounds exactly like its entry, and one with, say, "node.js" in it or
+		a word that has an entry of its own may not.
+		"""
+		options = dataclasses.replace(
+			self._build_options(), backquotes=_eloquence_text.Backquotes.DICTIONARY_CODES
+		)
+		self._speak([text], options)
+
+	def _speak(self, speechSequence, options):
 		last = None
 		outlist = []
 		pending_indexes = []
 		queued_speech = False
-		options = self._build_options()
 		# What an in-process engine needs from the Text Builder is per fragment,
 		# because a mixed-language utterance can cross backends mid-sentence and
 		# the openevv bracket workaround may not reach any other engine.  Every
@@ -665,12 +692,15 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 		# IBMTTS Logic: Combine strings before processing regex
 		speechSequence = self.combine_adjacent_strings(speechSequence)
 
+		# The engines this utterance has given text to; each turns spelling off
+		# on its first fragment (see _eloquence_text.build()).
+		engines_spoken = set()
+
 		for item in speechSequence:
 			if isinstance(item, str):
 				s = str(item)
-				fragment_options = engine_options.get(
-					_eloquence.direct_engine_for_voice(sequence_voice), options
-				)
+				fragment_engine = _eloquence.direct_engine_for_voice(sequence_voice)
+				fragment_options = engine_options.get(fragment_engine, options)
 				# Only the first text sets the volume inline: a `vv anywhere later
 				# makes openevv end the phrase there, which at an index -- every line
 				# break in Say All -- is a pause in the middle of a sentence.
@@ -679,7 +709,9 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 					voice_id=sequence_voice,
 					options=fragment_options,
 					opens_utterance=last is None,
+					first_on_engine=fragment_engine not in engines_spoken,
 				)
+				engines_spoken.add(fragment_engine)
 				outlist.append((_eloquence.speak, (s,)))
 				last = s
 				queued_speech = True

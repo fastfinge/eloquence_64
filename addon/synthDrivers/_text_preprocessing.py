@@ -194,11 +194,16 @@ def _wchar_to_mbcs(text, code_page=0):
 	if not text:
 		return b""
 	_WideCharToMultiByte = ctypes.windll.kernel32.WideCharToMultiByte
-	size = _WideCharToMultiByte(code_page, 0, text, len(text), None, 0, None, None)
+	# The length is in UTF-16 code units, which a character outside the BMP,
+	# such as an emoji, takes two of.  len(text) dropped one character from the
+	# end for each.  surrogatepass, because NVDA can hand over half a pair,
+	# which the conversion turns into "?".
+	units = len(text.encode("utf-16-le", "surrogatepass")) // 2
+	size = _WideCharToMultiByte(code_page, 0, text, units, None, 0, None, None)
 	if size == 0:
 		return None
 	buf = ctypes.create_string_buffer(size)
-	if _WideCharToMultiByte(code_page, 0, text, len(text), buf, size, None, None) == 0:
+	if _WideCharToMultiByte(code_page, 0, text, units, buf, size, None, None) == 0:
 		return None
 	return buf.raw
 
