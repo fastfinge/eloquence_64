@@ -247,3 +247,11 @@ Tooling dependencies are pinned in `pyproject.toml` and `uv.lock`, following
 NVDA's current dependency-group pattern. The Eloquence Host Process build uses a
 separate `.venv32` environment so PyInstaller can run under 32-bit Python
 without replacing the normal development `.venv`.
+
+## Hive mirror
+
+This repository is also published on Hive, a git forge on Freenet: http://127.0.0.1:7509/v1/contract/web/AqiX61ZEVgTVWudkbTqDv8w57vsQ24ZhjytEGVwzas7A/#/h/FB5tNuSq23W7MxBPhnJkne8zCPVoXtL5AmHvyZ7is2sW/eloquence_64
+
+Clone it from the Freenet network with:
+
+    git clone hive://FB5tNuSq23W7MxBPhnJkne8zCPVoXtL5AmHvyZ7is2sW/eloquence_64
